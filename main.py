@@ -61,7 +61,6 @@ def update(id: int, payload: TodoRequest):
 @app.delete("/todo/{id}")
 def remove(id: int):
     todo = next(filter(lambda item: item["id"] == id, todos), None)
-    print(todo)
     if todo is None:
         raise HTTPException(status_code=404, detail="Todo not Found")
     else:
