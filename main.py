@@ -2,7 +2,11 @@ from fastapi import FastAPI, HTTPException
 from Todo import Todo
 from TodoRequest import TodoRequest
 
-app = FastAPI()
+app = FastAPI(
+    title="We are learning",
+    description="Learning",
+    version="1.0.0"
+)
 
 todos = [
     {
