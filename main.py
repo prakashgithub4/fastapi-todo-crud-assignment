@@ -1,79 +1,128 @@
-from fastapi import FastAPI, HTTPException
-from Todo import Todo
-from TodoRequest import TodoRequest
+from fastapi import FastAPI, Path, status, HTTPException, Query
+from sqlmodel import select
+from CommonResponse import CommonResponse
+from RequestModel.TodoRequest import TodoRequest
+from ResponseModel.TodoResponse import TodoResponse
+from database.db import create_table, sessionDependency
+from models.Todo import Todo
 
-app = FastAPI(
-    title="We are learning",
-    description="Learning",
-    version="1.0.0"
+app = FastAPI(title="We are learning", description="Learning", version="1.0.0")
+
+
+@app.on_event("startup")
+def on_startup():
+    create_table()
+
+
+@app.post(
+    "/todo/create",
+    response_model=TodoResponse,
+    status_code=status.HTTP_201_CREATED,
 )
-
-todos = [
-    {
-        "id": 1,
-        "title": "Learn FastAPI",
-        "description": "Understand routing and request validation",
-    },
-    {
-        "id": 2,
-        "title": "Practice Pydantic",
-        "description": "Learn BaseModel and Field validation",
-    },
-]
+async def create_todo(
+    TodoReq: TodoRequest,
+    session: sessionDependency,
+):
+    todo = Todo.model_validate(TodoReq)
+    session.add(todo)
+    session.commit()
+    session.refresh(todo)
+    return todo
 
 
-@app.get("/")
-def getAll():
-    return [Todo(**todo) for todo in todos]
+@app.get(
+    "/todo/all",
+    response_model=CommonResponse[list[TodoResponse]],
+    status_code=status.HTTP_200_OK,
+)
+def getTodos(session: sessionDependency):
+    query = select(Todo)
+    result = session.exec(query).all()
+
+    return CommonResponse(
+        success=True,
+        message="Todos Fetch Successfully",
+        data=result,
+    )
 
 
-@app.get("/todo/{id}")
-def getTodos(id: int):
-    todo = next((todo for todo in todos if todo["id"] == id), None)
+@app.get("/todo/status", response_model=CommonResponse[list[TodoResponse]])
+def getFilteredStatus(
+    session: sessionDependency,
+    status: bool | None = Query(default=None),
+):
+    query = select(Todo)
+    if status is not None:
+        query = query.where(Todo.is_complete == status)
+    result = session.exec(query).all()
 
-    if todo is None:
-        raise HTTPException(status_code=404, detail="Todo not found")
-
-    return Todo(**todo)
-
-
-@app.post("/todo")
-def create(payload: TodoRequest):
-    data = payload.model_dump()
-    data["id"] = increment()
-
-    res = Todo(**data)
-
-    todos.append({"id": res.id, "title": res.title, "description": res.description})
-
-    return res
+    return CommonResponse(
+        success=True,
+        message="Todos Fetch Successfully",
+        data=result,
+    )
 
 
-@app.put("/update/{id}")
-def update(id: int, payload: TodoRequest):
-
-    todo = next((item for item in todos if item["id"] == id), None)
-    if todo is None:
-        raise HTTPException(status_code=404, detail="not found")
-
-    # Update the dictionary values
-    todo.update(payload.model_dump())
-
-    return Todo(**todo)
-
-
-@app.delete("/todo/{id}")
-def remove(id: int):
-    todo = next(filter(lambda item: item["id"] == id, todos), None)
-    if todo is None:
-        raise HTTPException(status_code=404, detail="Todo not Found")
+@app.get("/todo/{id}", response_model=CommonResponse[TodoResponse])
+def getTodo(session: sessionDependency, id: int = Path(ge=1)):
+    todo = session.get(Todo, id)
+    if not todo:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Id not Found",
+        )
     else:
-        todos.remove(todo)
-    return Todo(**todo)
+        return CommonResponse(
+            success=True,
+            message="Todos Fetch Successfully",
+            data=todo,
+        )
 
 
-def increment():
-    if len(todos) == 0:
-        return 1
+@app.put("/todo/{id}", response_model=CommonResponse[TodoResponse])
+def update(
+    session: sessionDependency,
+    todoReq: TodoRequest,
+    id: int = Path(ge=1),
+):
+    todo = session.get(Todo, id)
+    if not todo:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Id not Found",
+        )
     else:
-        return len(todos) + 1
+        todo.name = todoReq.name
+        todo.description = todoReq.description
+        todo.is_complete = todoReq.is_complete
+        todo.priority = todoReq.priority
+        session.add(todo)
+        session.commit()
+        session.refresh(todo)
+        return CommonResponse(
+            success=True,
+            message="Todos Updated Successfully",
+            data=todo,
+        )
+
+
+@app.delete(
+    "/todo/{id}",
+    response_model=CommonResponse,
+    status_code=status.HTTP_200_OK,
+)
+def deleteTodo(session: sessionDependency, id: int = Path(ge=1)):
+    todo = session.get(Todo, id)
+    if not todo:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Id not Found",
+        )
+    else:
+        session.delete(todo)
+        session.commit()
+        return CommonResponse(
+            success=True,
+            message="Todo Deleted Successfully",
+            data=None,
+        )
