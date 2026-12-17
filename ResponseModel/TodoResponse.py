@@ -1,4 +1,4 @@
-from TodoBase import TodoBase
+from models.TodoBase import TodoBase
 
 
 class TodoResponse(TodoBase):
