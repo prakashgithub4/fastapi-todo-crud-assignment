@@ -8,4 +8,4 @@ class TodoBase(SQLModel):
     description: Optional[str] = None
     is_complete: bool = False
     priority: str = "medium"
-    user_id : int | None =Field(foreign_key="users.id")
+    user_id: int | None = Field(foreign_key="users.id")

@@ -6,12 +6,15 @@ from ResponseModel.TodoResponse import TodoResponse
 from database.db import sessionDependency
 from models.Todo import Todo
 
-router  = APIRouter()
 
+router = APIRouter(
+    prefix="/todo",
+    tags=["Todo"],
+)
 
 
 @router.post(
-    "/todo/create",
+    "/create",
     response_model=TodoResponse,
     status_code=status.HTTP_201_CREATED,
 )
@@ -27,7 +30,7 @@ async def create_todo(
 
 
 @router.get(
-    "/todo/all",
+    "/all",
     response_model=CommonResponse[list[TodoResponse]],
     status_code=status.HTTP_200_OK,
 )
@@ -42,7 +45,7 @@ def getTodos(session: sessionDependency):
     )
 
 
-@router.get("/todo/status", response_model=CommonResponse[list[TodoResponse]])
+@router.get("/status", response_model=CommonResponse[list[TodoResponse]])
 def getFilteredStatus(
     session: sessionDependency,
     status: bool | None = Query(default=None),
@@ -59,7 +62,7 @@ def getFilteredStatus(
     )
 
 
-@router.get("/todo/{id}", response_model=CommonResponse[TodoResponse])
+@router.get("/{id}", response_model=CommonResponse[TodoResponse])
 def getTodo(session: sessionDependency, id: int = Path(ge=1)):
     todo = session.get(Todo, id)
     if not todo:
@@ -75,7 +78,7 @@ def getTodo(session: sessionDependency, id: int = Path(ge=1)):
         )
 
 
-@router.put("/todo/{id}", response_model=CommonResponse[TodoResponse])
+@router.put("/{id}", response_model=CommonResponse[TodoResponse])
 def update(
     session: sessionDependency,
     todoReq: TodoRequest,
@@ -103,7 +106,7 @@ def update(
 
 
 @router.delete(
-    "/todo/{id}",
+    "/{id}",
     response_model=CommonResponse,
     status_code=status.HTTP_200_OK,
 )
