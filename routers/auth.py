@@ -11,6 +11,7 @@ from sqlmodel import select
 from fastapi.security import OAuth2PasswordRequestForm
 from bcrypt import gensalt, hashpw
 from utility.common import athorizeCredencials, create_token
+from utility.auth import authenticateUser 
 
 router = APIRouter(
     prefix="/auth",
@@ -61,7 +62,11 @@ async def signIn(
     password = form_data.password
     db_user = athorizeCredencials(email, password, session)
     if not db_user:
-        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED)
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Invalid credential",
+        )
+    
     accessToken = create_token({
         "sub": str(db_user.id)
     })
@@ -71,6 +76,23 @@ async def signIn(
         data={
             "id": db_user.id,
             "email": db_user.email,
-            "token": accessToken,
+            "access_token": accessToken,
+            "token_type": "bearer",
         },
+    )
+
+
+@router.get('/profile', response_model=CommonResponse[UserResponse])
+def get_profile(
+    currentUser: Annotated[str, Depends(authenticateUser)],
+    session: sessionDependency,
+):
+    getUser = select(User).where(User.id == int(currentUser))
+
+    response = session.exec(getUser).first()
+
+    return CommonResponse(
+        success=True,
+        message="User Profile Retrieved Successfully",
+        data=response,
     )

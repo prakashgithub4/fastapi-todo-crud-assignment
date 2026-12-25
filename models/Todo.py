@@ -11,3 +11,7 @@ class Todo(TodoBase, table=True):
         default=datetime.now(timezone.utc),
         nullable=False
     )
+    user_id: int | None = Field(
+        default=None,
+        foreign_key="user.id"
+    )
