@@ -130,7 +130,11 @@ def update(
     response_model=CommonResponse,
     status_code=status.HTTP_200_OK,
 )
-def deleteTodo(session: sessionDependency, user: Annotated[str, Depends(authenticateUser)], id: int = Path(ge=1)):
+def deleteTodo(
+    session: sessionDependency,
+    user: Annotated[str, Depends(authenticateUser)],
+    id: int = Path(ge=1),
+):
     todo = session.get(Todo, id)
     user_id = int(user)
     if not todo or todo.user_id != user_id:

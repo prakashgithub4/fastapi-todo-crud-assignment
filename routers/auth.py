@@ -1,6 +1,6 @@
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, status, HTTPException
+from fastapi import APIRouter, Depends, status, HTTPException, UploadFile, File, Request
 from fastapi.security import OAuth2PasswordRequestForm
 from bcrypt import gensalt, hashpw, checkpw
 from sqlmodel import select
@@ -14,7 +14,9 @@ from CommonResponse import CommonResponse
 from models.User import User
 from utility.common import athorizeCredencials, create_token
 from utility.auth import authenticateUser
-
+import uuid
+import os
+import shutil
 
 router = APIRouter(
     prefix="/auth",
@@ -81,12 +83,19 @@ async def signIn(
 
 @router.get('/profile', response_model=CommonResponse[UserResponse])
 def get_profile(
+    request: Request,
     currentUser: Annotated[str, Depends(authenticateUser)],
     session: sessionDependency,
 ):
     getUser = select(User).where(User.id == int(currentUser))
     response = session.exec(getUser).first()
-
+    image_url = str(
+        request.url_for(
+            "uploads",
+            path=f"profile_images/{response.profile_image}",
+        )
+    )
+    response.profile_image = image_url
     return CommonResponse(
         success=True,
         message="User Profile Retrieved Successfully",
@@ -137,5 +146,72 @@ def changePassword(
     return CommonResponse(
         success=True,
         message="User Password has been changed Successfully",
+        data=user,
+    )
+
+
+@router.post('/upload-image')
+async def uploadProfile(
+    session: sessionDependency,
+    currentUser: Annotated[str, Depends(authenticateUser)],
+    image: UploadFile = File(...),
+):
+    UPLOAD_DIR = "uploads/profile_images"
+    os.makedirs(UPLOAD_DIR, exist_ok=True)
+
+    allowed_types = ["image/jpeg", "image/png"]
+
+    if image.content_type not in allowed_types:
+        raise HTTPException(
+            status_code=422,
+            detail="Only JPG and PNG images are allowed"
+        )
+
+    extension = {
+        "image/jpeg": ".jpg",
+        "image/png": ".png"
+    }
+
+    random_name = f"{uuid.uuid4()}{extension[image.content_type]}"
+
+    user = session.get(User, currentUser)
+
+    if not user:
+        raise HTTPException(
+            status_code=404,
+            detail="User not found"
+        )
+
+    image_data = await image.read()
+
+    old_image = user.profile_image
+
+    file_path = os.path.join(UPLOAD_DIR, random_name)
+
+    with open(file_path, "wb") as buffer:
+        buffer.write(image_data)
+
+    user.profile_image = random_name
+
+    try:
+        session.add(user)
+        session.commit()
+        session.refresh(user)
+
+    except Exception:
+        session.rollback()
+        os.remove(file_path)
+        raise
+
+    # Remove previous image
+    if old_image:
+        old_file_path = os.path.join(UPLOAD_DIR, old_image)
+
+        if os.path.isfile(old_file_path):
+            os.remove(old_file_path)
+
+    return CommonResponse(
+        success=True,
+        message="Profile image uploaded successfully",
         data=user,
     )

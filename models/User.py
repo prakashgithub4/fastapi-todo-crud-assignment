@@ -1,3 +1,5 @@
+from sqlalchemy import Column, LargeBinary
+
 from models.UserBase import UserBase
 from sqlmodel import Field
 from datetime import datetime, timezone
@@ -11,3 +13,5 @@ class User(UserBase, table=True):
         default=datetime.now(timezone.utc),
         nullable=False
     )
+    
+    profile_image: str | None = Field(default=None)
