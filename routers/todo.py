@@ -105,7 +105,7 @@ def update(
     id: int = Path(ge=1),
 ):
     todo = session.get(Todo, id)
-    if not todo or  todo.user_id != int(user):
+    if not todo or todo.user_id != int(user):
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="Id not Found",
